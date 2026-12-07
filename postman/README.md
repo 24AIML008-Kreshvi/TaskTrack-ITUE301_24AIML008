@@ -1,0 +1,2 @@
+# Testing
+Import TaskTrack.postman_collection.json in Postman and run all requests in order using Collection Runner, one iteration, no other app writes during the run. Open Postman Console for timing summary. Repeat collection in blocking and async notification modes. Compare request 07 and matching taskId logs. Collection variables contain temporary tokens after running: do not export populated variables or screenshots exposing tokens. Each run creates a unique demo user and deletes its test task. Expected assertions are not actual results until run.

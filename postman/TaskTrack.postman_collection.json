@@ -1,0 +1,586 @@
+{
+  "info": {
+    "name": "TaskTrack ITUE301 API tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api/v1"
+    },
+    {
+      "key": "password",
+      "value": "DemoTest123!"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "taskId",
+      "value": ""
+    },
+    {
+      "key": "expectedTitle",
+      "value": ""
+    },
+    {
+      "key": "hitTimes",
+      "value": "[]"
+    },
+    {
+      "key": "missTimes",
+      "value": "[]"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Register unique test user",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman test member\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('email','test-'+Date.now()+'@example.com');pm.collectionVariables.set('hitTimes','[]');pm.collectionVariables.set('missTimes','[]');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\",()=>pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('userId',pm.response.json().user._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('token',pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Missing token",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\",()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Invalid token",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer invalid"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\",()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Wrong password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"incorrect\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\",()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Schema validation failure",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assignedTo\": \"{{userId}}\",\n  \"priority\": \"medium\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\",()=>pm.response.to.have.status(400));",
+              "pm.test('Schema details contain title',()=>pm.expect(pm.response.json().error.details).to.have.property('title'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Create task",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman cache test\",\n  \"assignedTo\": \"{{userId}}\",\n  \"priority\": \"high\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\",()=>pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('taskId',pm.response.json()._id);pm.collectionVariables.set('expectedTitle',pm.response.json().title);",
+              "console.log('Create response',pm.response.responseTime,'ms',pm.response.headers.get('X-Notification-Mode'),pm.response.json()._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Cache MISS",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"X-Cache MISS\",()=>pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "const key=\"missTimes\"; const times=JSON.parse(pm.collectionVariables.get(key)||\"[]\");times.push(pm.response.responseTime);pm.collectionVariables.set(key,JSON.stringify(times));console.log(\"MISS\",pm.response.responseTime,\"ms\");",
+              "pm.test(\"Updated task is returned\",()=>pm.expect(pm.response.json().some(t=>t._id===pm.collectionVariables.get(\"taskId\") && t.title===pm.collectionVariables.get(\"expectedTitle\"))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Cache HIT",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"X-Cache HIT\",()=>pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "const key=\"hitTimes\"; const times=JSON.parse(pm.collectionVariables.get(key)||\"[]\");times.push(pm.response.responseTime);pm.collectionVariables.set(key,JSON.stringify(times));console.log(\"HIT\",pm.response.responseTime,\"ms\");",
+              "pm.test(\"Updated task is returned\",()=>pm.expect(pm.response.json().some(t=>t._id===pm.collectionVariables.get(\"taskId\") && t.title===pm.collectionVariables.get(\"expectedTitle\"))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Update task",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks/{{taskId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Updated cache test\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('expectedTitle',pm.response.json().title);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Cache MISS",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"X-Cache MISS\",()=>pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "const key=\"missTimes\"; const times=JSON.parse(pm.collectionVariables.get(key)||\"[]\");times.push(pm.response.responseTime);pm.collectionVariables.set(key,JSON.stringify(times));console.log(\"MISS\",pm.response.responseTime,\"ms\");",
+              "pm.test(\"Updated task is returned\",()=>pm.expect(pm.response.json().some(t=>t._id===pm.collectionVariables.get(\"taskId\") && t.title===pm.collectionVariables.get(\"expectedTitle\"))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Cache HIT",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"X-Cache HIT\",()=>pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "const key=\"hitTimes\"; const times=JSON.parse(pm.collectionVariables.get(key)||\"[]\");times.push(pm.response.responseTime);pm.collectionVariables.set(key,JSON.stringify(times));console.log(\"HIT\",pm.response.responseTime,\"ms\");",
+              "pm.test(\"Updated task is returned\",()=>pm.expect(pm.response.json().some(t=>t._id===pm.collectionVariables.get(\"taskId\") && t.title===pm.collectionVariables.get(\"expectedTitle\"))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 Complete task",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks/{{taskId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"completed\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test('Completed',()=>pm.expect(pm.response.json().status).to.eql('completed'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 Cache MISS",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"X-Cache MISS\",()=>pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "const key=\"missTimes\"; const times=JSON.parse(pm.collectionVariables.get(key)||\"[]\");times.push(pm.response.responseTime);pm.collectionVariables.set(key,JSON.stringify(times));console.log(\"MISS\",pm.response.responseTime,\"ms\");",
+              "pm.test(\"Updated task is returned\",()=>pm.expect(pm.response.json().some(t=>t._id===pm.collectionVariables.get(\"taskId\") && t.title===pm.collectionVariables.get(\"expectedTitle\"))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 Cache HIT",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"X-Cache HIT\",()=>pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "const key=\"hitTimes\"; const times=JSON.parse(pm.collectionVariables.get(key)||\"[]\");times.push(pm.response.responseTime);pm.collectionVariables.set(key,JSON.stringify(times));console.log(\"HIT\",pm.response.responseTime,\"ms\");",
+              "pm.test(\"Updated task is returned\",()=>pm.expect(pm.response.json().some(t=>t._id===pm.collectionVariables.get(\"taskId\") && t.title===pm.collectionVariables.get(\"expectedTitle\"))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 Delete task",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks/{{taskId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 Verify deletion and invalidation",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test('Deleted task absent',()=>pm.expect(pm.response.json().some(t=>t._id===pm.collectionVariables.get('taskId'))).to.be.false);",
+              "pm.test('MISS after delete',()=>pm.expect(pm.response.headers.get('X-Cache')).to.eql('MISS'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 Missing task",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks/{{taskId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"completed\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\",()=>pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 Timing summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "const h=JSON.parse(pm.collectionVariables.get('hitTimes')||'[]'),m=JSON.parse(pm.collectionVariables.get('missTimes')||'[]');const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;console.log('Cache timing summary',{hits:h,misses:m,hitAverage:avg(h),missAverage:avg(m)});pm.test('At least three each',()=>{pm.expect(h.length).to.be.at.least(3);pm.expect(m.length).to.be.at.least(3);});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
