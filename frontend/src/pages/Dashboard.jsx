@@ -1,1 +1,4 @@
-import React from 'react'; export default function Dashboard(){return <><h1>Dashboard</h1><p>Team progress summary will be connected to the task API.</p></>}
+import React,{useState,useEffect} from 'react';
+import {useAuth} from '../AuthContext.jsx';
+import {api} from '../api.js';
+export default function Dashboard(){const {token}=useAuth(),[tasks,setTasks]=useState(null),[error,setError]=useState('');useEffect(()=>{api('/tasks',{token}).then(setTasks).catch(e=>setError(e.message));},[token]);return <><h1>Dashboard</h1>{error?<p role="alert">{error}</p>:!tasks?<p>Loading…</p>:<section className="tasks">{['pending','in_progress','completed'].map(status=><article className="card" key={status}><h2>{tasks.filter(t=>t.status===status).length}</h2><p>{status}</p></article>)}</section>}</>}

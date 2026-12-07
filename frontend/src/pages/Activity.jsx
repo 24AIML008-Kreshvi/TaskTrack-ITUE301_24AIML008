@@ -1,1 +1,4 @@
-import React from 'react'; export default function Activity(){return <><h1>Activity</h1><p>Task activity will be connected to the API.</p></>}
+import React,{useState,useEffect} from 'react';
+import {useAuth} from '../AuthContext.jsx';
+import {api} from '../api.js';
+export default function Activity(){const {token}=useAuth(),[tasks,setTasks]=useState(null),[error,setError]=useState('');useEffect(()=>{api('/tasks',{token}).then(setTasks).catch(e=>setError(e.message));},[token]);return <><h1>Activity</h1><p>Creation history for current tasks</p>{error?<p role="alert">{error}</p>:!tasks?<p>Loading…</p>:tasks.map(t=><article key={t._id} className="card">{t.title} — {t.assignedTo?.name} — {new Date(t.createdAt).toLocaleString()}</article>)}</>}

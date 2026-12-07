@@ -1,11 +1,11 @@
 import React,{createContext,useContext,useState} from 'react';
+import {api} from './api.js';
 export const AuthContext=createContext(null);
 export const useAuth=()=>useContext(AuthContext);
-// Temporary UI demo only. Replaced by JWT API in the authentication phase.
 export function AuthProvider({children}){
- const [user,setUser]=useState(null);
- const [token,setToken]=useState(null);
- function login(email){setUser({name:email.split('@')[0],email});setToken('demo-only');}
- function logout(){setUser(null);setToken(null);}
- return <AuthContext.Provider value={{user,token,login,logout}}>{children}</AuthContext.Provider>;
+ const [session,setSession]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('tasktrack-session'))||null;}catch{return null;}});
+ async function login(email,password){const data=await api('/auth/login',{method:'POST',body:{email,password}});sessionStorage.setItem('tasktrack-session',JSON.stringify(data));setSession(data);}
+ async function register(name,email,password){return api('/auth/register',{method:'POST',body:{name,email,password}});}
+ function logout(){sessionStorage.removeItem('tasktrack-session');setSession(null);}
+ return <AuthContext.Provider value={{user:session?.user,token:session?.token,login,register,logout}}>{children}</AuthContext.Provider>;
 }
