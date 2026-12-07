@@ -5,6 +5,10 @@ import {fileURLToPath} from 'node:url';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import NodeCache from 'node-cache';
+const cache = new NodeCache({stdTTL:60});
+let taskRevision = 0;
+function invalidateTasks(){taskRevision++;cache.del('tasks');}
 import User from './models/User.js';
 import Task from './models/Task.js';
 dotenv.config({path:fileURLToPath(new URL('../../.env',import.meta.url))});
@@ -48,10 +52,17 @@ function fields(body){
 }
 async function validate(task){await task.validate();if(!await User.exists({_id:task.assignedTo}))throw fail(400,'Validation failed',{assignedTo:'Existing user ID required'});}
 async function findTask(id){if(!mongoose.isValidObjectId(id))throw fail(400,'Invalid task ID');const task=await Task.findById(id);if(!task)throw fail(404,'Task not found');return task;}
-api.get('/tasks',wrap(async(req,res)=>res.json(await Task.find().populate('assignedTo',populate).sort({createdAt:-1}))));
-api.post('/tasks',wrap(async(req,res)=>{const task=new Task(fields(req.body));await validate(task);await task.save();await task.populate('assignedTo',populate);res.status(201).json(task);}));
-api.put('/tasks/:id',wrap(async(req,res)=>{const task=await findTask(req.params.id);task.set(fields(req.body));await validate(task);await task.save();await task.populate('assignedTo',populate);res.json(task);}));
-api.delete('/tasks/:id',wrap(async(req,res)=>{const task=await findTask(req.params.id);await task.deleteOne();res.json({message:'Task deleted'});}));
+api.get('/tasks',wrap(async(req,res)=>{
+ const hit=cache.get('tasks');
+ if(hit!==undefined){res.set('X-Cache','HIT');return res.json(hit);}
+ const revision=taskRevision;
+ const tasks=await Task.find().populate('assignedTo',populate).sort({createdAt:-1}).lean();
+ if(revision===taskRevision)cache.set('tasks',tasks);
+ res.set('X-Cache','MISS');res.json(tasks);
+}));
+api.post('/tasks',wrap(async(req,res)=>{const task=new Task(fields(req.body));await validate(task);await task.save();invalidateTasks();await task.populate('assignedTo',populate);res.status(201).json(task);}));
+api.put('/tasks/:id',wrap(async(req,res)=>{const task=await findTask(req.params.id);task.set(fields(req.body));await validate(task);await task.save();invalidateTasks();await task.populate('assignedTo',populate);res.json(task);}));
+api.delete('/tasks/:id',wrap(async(req,res)=>{const task=await findTask(req.params.id);await task.deleteOne();invalidateTasks();res.json({message:'Task deleted'});}));
 app.use('/api/v1',api);
 app.use((req,res,next)=>next(fail(404,'Endpoint not found')));
 app.use((err,req,res,next)=>{

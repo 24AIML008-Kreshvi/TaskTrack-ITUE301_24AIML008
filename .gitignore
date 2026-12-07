@@ -3,5 +3,7 @@ node_modules/
 .env.*
 !.env.example
 dist/
+dist-eager/
+dist-lazy/
 *.log
 .DS_Store
