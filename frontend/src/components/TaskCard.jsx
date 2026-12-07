@@ -1,0 +1,2 @@
+import React from 'react';
+export default function TaskCard({task,onComplete,onEdit,onDelete}){return <article className="card"><h3>{task.title}</h3><p>Assignee: {task.assignedTo.name}</p><p>Priority: {task.priority}</p><p>Status: {task.status}</p>{task.status==='completed'?<span className="badge">Completed</span>:<button onClick={()=>onComplete(task._id)}>Mark Complete</button>} <button onClick={()=>onEdit(task)}>Edit</button> <button onClick={()=>onDelete(task._id)}>Delete</button></article>}

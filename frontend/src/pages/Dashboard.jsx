@@ -1,0 +1,1 @@
+import React from 'react'; export default function Dashboard(){return <><h1>Dashboard</h1><p>Team progress summary will be connected to the task API.</p></>}

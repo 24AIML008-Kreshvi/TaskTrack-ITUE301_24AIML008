@@ -1,0 +1,2 @@
+import React from 'react';
+export default function StatusFilter({value,onChange}){return <label>Filter by status<select value={value} onChange={e=>onChange(e.target.value)}>{['all','pending','in_progress','completed'].map(x=><option key={x}>{x}</option>)}</select></label>}

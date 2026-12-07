@@ -1,0 +1,1 @@
+import React from 'react'; export default function Activity(){return <><h1>Activity</h1><p>Task activity will be connected to the API.</p></>}
