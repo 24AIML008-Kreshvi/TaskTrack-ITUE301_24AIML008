@@ -1,4 +1,5 @@
 import express from 'express';
+import {events, notify, notificationMode} from './notifications.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import {fileURLToPath} from 'node:url';
@@ -17,7 +18,7 @@ if(!secret||secret.length<32||secret==='replace_with_a_long_random_secret')throw
 const fail=(status,message,details)=>Object.assign(new Error(message),{status,details});
 const wrap=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res,next)).catch(next);
 app.use((req,res,next)=>{console.log(new Date().toISOString(),req.method,req.path);next();});
-app.use(cors({origin:process.env.CLIENT_ORIGIN||'http://localhost:5173'}));
+app.use(cors({origin:[process.env.CLIENT_ORIGIN||'http://localhost:5173','http://localhost:4173']}));
 app.use(express.json());
 const api=express.Router();
 const publicUser=({_id,name,email})=>({_id,name,email});
@@ -60,7 +61,14 @@ api.get('/tasks',wrap(async(req,res)=>{
  if(revision===taskRevision)cache.set('tasks',tasks);
  res.set('X-Cache','MISS');res.json(tasks);
 }));
-api.post('/tasks',wrap(async(req,res)=>{const task=new Task(fields(req.body));await validate(task);await task.save();invalidateTasks();await task.populate('assignedTo',populate);res.status(201).json(task);}));
+api.post('/tasks',wrap(async(req,res)=>{const task=new Task(fields(req.body));await validate(task);await task.save();invalidateTasks();await task.populate('assignedTo',populate);
+ const event={title:task.title,assignedUser:task.assignedTo.name,createdAt:task.createdAt,taskId:String(task._id)};
+ const mode=notificationMode();
+ res.set('X-Notification-Mode',mode);
+ res.once('finish',()=>console.log(JSON.stringify({event:'response-finished',taskId:event.taskId,status:res.statusCode,timestamp:new Date().toISOString()})));
+ if(mode==='blocking'){events.emit('task-created',event,false);await notify(event);}
+ else events.emit('task-created',event,true);
+ res.status(201).json(task);}));
 api.put('/tasks/:id',wrap(async(req,res)=>{const task=await findTask(req.params.id);task.set(fields(req.body));await validate(task);await task.save();invalidateTasks();await task.populate('assignedTo',populate);res.json(task);}));
 api.delete('/tasks/:id',wrap(async(req,res)=>{const task=await findTask(req.params.id);await task.deleteOne();invalidateTasks();res.json({message:'Task deleted'});}));
 app.use('/api/v1',api);
@@ -71,4 +79,4 @@ app.use((err,req,res,next)=>{
  if(err.name==='CastError')return res.status(400).json({success:false,error:{message:'Invalid identifier'}});
  const status=err.status||500;if(status>=500)console.error(err);res.status(status).json({success:false,error:{message:status>=500?'Internal server error':err.message,...(err.details?{details:err.details}:{})}});
 });
-try{await mongoose.connect(process.env.MONGO_URI);await User.init();console.log('MongoDB connected');app.listen(Number(process.env.PORT||5000),()=>console.log('TaskTrack API listening on port '+(process.env.PORT||5000)));}catch(err){console.error('Database startup failed:',err.message);process.exit(1);}
+try{await mongoose.connect(process.env.MONGO_URI);await User.init();console.log('MongoDB connected');app.listen(Number(process.env.PORT||5000),()=>console.log('TaskTrack API listening on port '+(process.env.PORT||5000)+'; notification mode: '+notificationMode()));}catch(err){console.error('Database startup failed:',err.message);process.exit(1);}
